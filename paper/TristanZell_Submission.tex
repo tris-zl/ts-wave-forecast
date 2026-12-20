@@ -1,0 +1,166 @@
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subfigure}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage[accepted]{icml2025}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage[capitalize,noabbrev]{cleveref}
+\usepackage[textsize=tiny]{todonotes}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+
+\icmltitlerunning{Short-Term Wave Height Forecasting at Hossegor Using Endogenous Time-Series}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Short-Term Wave Height Forecasting at Hossegor Using Endogenous Time-Series}
+
+\icmlsetsymbol{equal}{*}
+
+\begin{icmlauthorlist}
+\icmlauthor{Tristan Zell}{}
+\end{icmlauthorlist}
+
+\vskip 0.3in
+]
+
+\begin{abstract}
+- wave height forecasting at hossegor using time series methods and only endognenous wave variables form copernicus dataset: point forecast and uncertainty matter for surfing conditions
+- research questions
+- models fitted: ARIMA, ARIMA-GARCH, VAR
+- rolling 24-step forecats, RMSE for point, winkler score for intervals by regime
+- results
+- sentence conclusion
+\end{abstract}
+
+
+\section{Introduction}
+\label{introduction}
+
+Hossegor, France is one of Europe's premier surf destinations, making wave height forecasts of up to 24 hours valuable for surf planning.
+Rather than relying on weather models or atmospheric wind predictors, we impose a strict \emph{endogenous wave-only} constraint using hourly Copernicus Marine ocean reanalysis data \cite{copernicus_wave} from 2020 to 2024 extracted at the nearest grid point to Hossegor.
+Specifically, we investigate the following questions:
+\textbf{R1:} Does a univariate ARIMA model fitted to past significant wave height outperform a naive persistence baseline, demonstrating predictable temporal structure?
+\textbf{R2:} Does a VAR, drawn from the product's full wave-variable set, improve point-forecast accuracy over ARIMA, demonstrating cross-variable dynamics?
+\textbf{R3:} Does GARCH modeling produce sharper, better-calibrated prediction intervals than a homoscedastic variance assumption, demonstrating time-varying wave volatility across calm and storm regimes?
+
+
+\section{Related Work}
+\label{related_work}
+
+For univariate forecasting (\textbf{R1}), Fusco and Ringwood \cite{Fusco2010ShorttermWF} show that linear autoregressive models capture short-term wave persistence, while Zaghwan et al.\ \cite{zaghwan2026} evaluate univariate ARIMA on an open-ocean buoy record, rather than a nearshore break such as Hossegor.
+For multivariate modeling (\textbf{R2}), Zaghwan et al.\ \cite{zaghwan2026} improve upon univariate ARIMA using VAR, but include wind speed as an external meteorological input rather than testing endogenous wave variables alone.
+Finally, for interval estimation (\textbf{R3}), Jeon and Taylor \cite{jeon2016} model wave volatility clustering via ARMA-GARCH in North Sea records, whereas we contrast homoscedastic versus GARCH interval sharpness and calibration at Hossegor.
+
+
+\section{Method}
+\label{method}
+
+- Data:
+   - Copernicus IBI reanalysis
+   - nearshore point to manually selected point on Google Maps (latitude=43.66721,longitude=-1.44391): latitude=43.66721, longitude=-1.443906
+   - hourly 2020-23 train, 2024 test
+   - endogenous variables
+   - plot of wave-heigth data for whole, year, month
+   - check all series for stationarity
+- Models (each with formula):
+   - persistence baseline
+   - ARIMA(2,0,1): first selection of candidates by ACF, PACF (ARIMA(1,0,0), ARIMA(2,0,0), ARIMA(1,0,1), ARIMA(2,0,1), ARIMA(1,1,0), ARIMA(2,1,0), ARIMA(1,1,1), ARIMA(2,1,1)), comparing BIC -> ARIMA(2,0,1)
+   - ARIMA(2,0,1)-GARCH(1,1) on differenced: selection by BIC, grid search until 3,3 -> GARCH(1,0) not enough, everything above GARCH(1,1) lower BIC
+   - VAR(3): transforming of directional variables (degree -> sine), BIC-based selection
+- Evaluation:
+   - Expanding window 24h rolling forecasts, train-only parameters, no refit
+   - RMSE, MAE by horizon
+   - Winkler score by horizon and regime
+
+
+\section{Results and Discussion}
+\label{results}
+
+\begin{figure}[ht]
+\vskip 0.2in
+\begin{center}
+\centerline{\includegraphics[width=\columnwidth]{icml_numpapers}}
+\caption{Historical locations and number of accepted papers for International
+Machine Learning Conferences (ICML 1993 -- ICML 2008) and International
+Workshops on Machine Learning (ML 1988 -- ML 1992). At the time this figure was
+produced, the number of accepted papers for ICML 2008 was unknown and instead
+estimated.}
+\label{point}
+\end{center}
+\vskip -0.2in
+\end{figure}
+
+- point forecasts R1 + R2:
+   - plot of RMSE, MAE per horizon for baseline, ARIMA(2,0,1), VAR(3)
+   - ARIMA(2,0,1) beats persistence baseline -> temporal structure
+   - VAR(3) improves over ARIMA(2,0,1) -> cross-variable dynamics
+
+\begin{figure}[ht]
+\vskip 0.2in
+\begin{center}
+\centerline{\includegraphics[width=\columnwidth]{icml_numpapers}}
+\caption{Historical locations and number of accepted papers for International
+Machine Learning Conferences (ICML 1993 -- ICML 2008) and International
+Workshops on Machine Learning (ML 1988 -- ML 1992). At the time this figure was
+produced, the number of accepted papers for ICML 2008 was unknown and instead
+estimated.}
+\label{interval}
+\end{center}
+\vskip -0.2in
+\end{figure}
+
+- interval forecasts R3:
+   - plot of Winkler ratio between GARCH, ARIMA intervals by regime and per horizon
+   - GARCH(1,1) interval forecasts win over ARIMA(2,0,1) for calm and middle regimes, ARIMA(1,1,0) for long term forecasts in storms because of IGARCH
+
+
+\section{Conclusion}
+\label{conclusion}
+
+- Future work
+   - more parsiminous model for VAR by selecting only relevant variables (via Lasso regularization, possibly explore DFM)
+   - prediction intervals for VAR
+- Summary
+
+
+\section{Reproducibility}
+\label{reproducibility}
+
+- public dataset
+- link to code on repo (notebook and pipeline)
+
+
+\section{AI Usage Statement}
+\label{ai_usage_statement}
+
+Claude Sonnet 4.6 (Anthropic) is used exclusively for syntax assistance and phrasing assistance.
+
+
+\bibliography{TristanZell_Submission}
+\bibliographystyle{icml2025}
+
+% \newpage
+% \appendix
+% \onecolumn
+% \section{Appendix}
+
+
+\end{document}

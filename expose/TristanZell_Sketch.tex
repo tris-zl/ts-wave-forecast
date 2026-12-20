@@ -1,0 +1,66 @@
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{enumitem} 
+\usepackage[accepted]{icml2025}
+
+
+\icmltitlerunning{Sketch}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Short-Term Wave Height Forecasting at Hossegor Using Endogenous Time-Series}
+
+\begin{icmlauthorlist}
+\icmlauthor{Tristan Zell}{}
+\end{icmlauthorlist}
+
+\vskip 0.3in
+]
+\thispagestyle{empty}
+
+\section{Motivation and Objectives}
+
+Hossegor, France is one of Europe's premier surf destinations, making wave height forecasts of up to 24 hours valuable for surf planning.
+Rather than relying on weather models or atmospheric wind predictors, we impose a strict \emph{endogenous wave-only} constraint using hourly Copernicus Marine ocean reanalysis data \cite{copernicus_wave} from 2020 to 2024 extracted at the nearest grid point to Hossegor.
+Specifically, we investigate the following questions:
+\textbf{R1:} Does a univariate ARIMA model fitted to past significant wave height outperform a naive persistence baseline, demonstrating predictable temporal structure?
+\textbf{R2:} Does a VAR over VIF-filtered variables, drawn from the product's full wave-variable set, improve point-forecast accuracy over ARIMA, demonstrating cross-variable dynamics?
+\textbf{R3:} Does GARCH modeling produce sharper, better-calibrated prediction intervals than a homoscedastic variance assumption, demonstrating time-varying wave volatility across calm and storm regimes?
+
+\section{Related Work}
+
+For univariate forecasting (\textbf{R1}), Fusco and Ringwood \cite{Fusco2010ShorttermWF} show that linear autoregressive models capture short-term wave persistence, while Zaghwan et al.\ \cite{zaghwan2026} evaluate univariate ARIMA on an open-ocean buoy record, rather than a nearshore break such as Hossegor.
+For multivariate modeling (\textbf{R2}), Zaghwan et al.\ \cite{zaghwan2026} improve upon univariate ARIMA using VAR, but include wind speed as an external meteorological input rather than testing VIF-filtered endogenous wave variables alone.
+Finally, for interval estimation (\textbf{R3}), Jeon and Taylor \cite{jeon2016} model wave volatility clustering via ARMA-GARCH in North Sea records, whereas we contrast homoscedastic versus GARCH interval sharpness and calibration at Hossegor.
+
+\section{Method}
+
+Preprocessing collects the Copernicus Marine product and extracts the nearest grid point to Hossegor.
+Furthermore seasonality, autocorrelation, and the stationarity of all series are inspected, establishing a well-founded ARIMA specification and validating the stationarity assumptions underlying VIF selection and the VAR.
+For the VAR, candidate endogenous variables are selected by VIF filtering.
+ARIMA and VAR orders are then chosen via information criteria, and the best point-forecasting model's residuals are used to fit a GARCH model.
+Finally, preprocessing, missing-observation retrieval, and inference are exposed via a callable interface, with the code published on GitHub for reproducibility.
+
+\section{Evaluation}
+
+To assess out-of-sample generalization, the project employs expanding-window, 24-hour-ahead forecasts on a held-out test set, with all metrics reported as a function of the 1--24\,h forecast horizon.
+For point estimates, we compare RMSE for overall model comparison, MAE for physical interpretability from a surfer's perspective, and MASE as a scale-free diagnostic directly answering \textbf{R1} and \textbf{R2}.
+For \textbf{R3}, prediction interval sharpness via mean interval width is evaluated subject to calibration via empirical coverage curves across nominal confidence levels.
+
+\section{AI Usage Statement}
+
+Claude Sonnet 4.6 (Anthropic) is used exclusively for syntax assistance and phrasing assistance.
+
+\small
+\setlength{\bibsep}{0pt plus 0.3ex}
+\bibliographystyle{icml2025}
+\bibliography{TristanZell_Sketch}
+
+
+\end{document}
