@@ -11,7 +11,6 @@ Training period 2020-2023, test period 2024.
 | `wave_height.ipynb` | Data, model selection, fitting and evaluation |
 | `forecast.py` | Forecast for any date and model, with a plot (`python forecast.py 2024-03-15T12:00 ARIMA-GARCH-X`) |
 | `test_forecast.py` | Unit tests for `forecast.py` (synthetic data, no download needed) |
-| `results/` | CSV files written by the notebook (not tracked in git; created on a run) |
 | `pyproject.toml`, `uv.lock` | Pinned dependencies (Python 3.13) |
 
 ## Running the notebook
