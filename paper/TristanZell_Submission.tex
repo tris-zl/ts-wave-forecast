@@ -42,12 +42,13 @@
 ]
 
 \begin{abstract}
-- wave height forecasting at hossegor using time series methods and only endognenous wave variables form copernicus dataset: point forecast and uncertainty matter for surfing conditions
-- research questions
-- models fitted: ARIMA, ARIMA-GARCH, VAR
-- rolling 24-step forecats, RMSE for point, winkler score for intervals by regime
-- results
-- sentence conclusion
+Wave height forecasts of up to 24 hours matter for surf planning, but physics-based wave models are computationally expensive.
+We ask how much classical time-series models can predict from the wave state alone, using only endogenous wave variables from an hourly Copernicus Marine reanalysis at Hossegor, France (2020--2024).
+We compare a persistence baseline, an ARIMA, a VAR on 24 wave variables, and an ARIMA-GARCH-X, evaluated at hourly forecast origins over the test year.
+We score point forecasts by RMSE and 95\% prediction intervals by the Winkler score, overall and in low, mid, and high volatility regimes.
+The ARIMA lowers the RMSE relative to persistence by 45\% at 1\,h and 12\% at 24\,h, and the VAR improves on the ARIMA by a further 8\% at both horizons.
+The ARIMA-GARCH-X intervals lower the Winkler score of the constant-variance ARIMA intervals by 14\% overall (20\%, 7\%, and 14\% in the low, mid, and high volatility regimes).
+Classical models thus provide a lightweight and interpretable forecast.
 \end{abstract}
 
 
@@ -55,97 +56,166 @@
 \label{introduction}
 
 Hossegor, France is one of Europe's premier surf destinations, making wave height forecasts of up to 24 hours valuable for surf planning.
-Rather than relying on weather models or atmospheric wind predictors, we impose a strict \emph{endogenous wave-only} constraint using hourly Copernicus Marine ocean reanalysis data \cite{copernicus_wave} from 2020 to 2024 extracted at the nearest grid point to Hossegor.
-Specifically, we investigate the following questions:
-\textbf{R1:} Does a univariate ARIMA model fitted to past significant wave height outperform a naive persistence baseline, demonstrating predictable temporal structure?
-\textbf{R2:} Does a VAR, drawn from the product's full wave-variable set, improve point-forecast accuracy over ARIMA, demonstrating cross-variable dynamics?
-\textbf{R3:} Does GARCH modeling produce sharper, better-calibrated prediction intervals than a homoscedastic variance assumption, demonstrating time-varying wave volatility across calm and storm regimes?
+Physics-based wave models can produce such forecasts, but they depend on atmospheric forcing and are computationally expensive.
+We therefore ask how much classical time-series methods can predict from the wave state alone, which offers a lightweight and interpretable alternative.
+To this end, we impose a strict \emph{endogenous wave-only} constraint, using hourly Copernicus Marine ocean reanalysis data \cite{copernicus_wave} from 2020 to 2024 extracted at the nearest grid point to Hossegor.
+Since a reanalysis is produced retrospectively and is not available in real time, our experiments are \emph{pseudo-forecasts}: each forecast uses only data preceding its origin, but the evaluation is performed on historical data and not in an operational setting.
+Specifically, we investigate three research questions:
+\textbf{R1:} Does a univariate ARIMA model outperform a naive persistence baseline?
+\textbf{R2:} Does a VAR on the product's full wave-variable set improve the point forecasts over the ARIMA?
+\textbf{R3:} Do intervals from ARIMA-GARCH-X improve on homoscedastic intervals, and does this differ between low, mid, and high volatility regimes?
 
 
 \section{Related Work}
 \label{related_work}
 
-For univariate forecasting (\textbf{R1}), Fusco and Ringwood \cite{Fusco2010ShorttermWF} show that linear autoregressive models capture short-term wave persistence, while Zaghwan et al.\ \cite{zaghwan2026} evaluate univariate ARIMA on an open-ocean buoy record, rather than a nearshore break such as Hossegor.
-For multivariate modeling (\textbf{R2}), Zaghwan et al.\ \cite{zaghwan2026} improve upon univariate ARIMA using VAR, but include wind speed as an external meteorological input rather than testing endogenous wave variables alone.
-Finally, for interval estimation (\textbf{R3}), Jeon and Taylor \cite{jeon2016} model wave volatility clustering via ARMA-GARCH in North Sea records, whereas we contrast homoscedastic versus GARCH interval sharpness and calibration at Hossegor.
+For univariate forecasting (R1), Zaghwan et al.\ \cite{zaghwan2026} evaluate classical linear models, including univariate ARIMA, on an open-ocean buoy record, rather than a nearshore break such as Hossegor.
+For multivariate modeling (R2), Zaghwan et al.\ \cite{zaghwan2026} improve upon univariate ARIMA using VAR, but include wind speed as an external meteorological input rather than testing endogenous wave variables alone.
+Finally, for interval estimation (R3), Jeon and Taylor \cite{jeon2016} model wave volatility clustering via ARMA-GARCH in North Sea records, whereas we compare the Winkler scores of homoscedastic intervals and of GARCH-based intervals at Hossegor.
 
 
 \section{Method}
 \label{method}
 
-- Data:
-   - Copernicus IBI reanalysis
-   - nearshore point to manually selected point on Google Maps (latitude=43.66721,longitude=-1.44391): latitude=43.66721, longitude=-1.443906
-   - hourly 2020-23 train, 2024 test
-   - endogenous variables
-   - plot of wave-heigth data for whole, year, month
-   - check all series for stationarity
-- Models (each with formula):
-   - persistence baseline
-   - ARIMA(2,0,1): first selection of candidates by ACF, PACF (ARIMA(1,0,0), ARIMA(2,0,0), ARIMA(1,0,1), ARIMA(2,0,1), ARIMA(1,1,0), ARIMA(2,1,0), ARIMA(1,1,1), ARIMA(2,1,1)), comparing BIC -> ARIMA(2,0,1)
-   - ARIMA(2,0,1)-GARCH(1,1) on differenced: selection by BIC, grid search until 3,3 -> GARCH(1,0) not enough, everything above GARCH(1,1) lower BIC
-   - VAR(3): transforming of directional variables (degree -> sine), BIC-based selection
-- Evaluation:
-   - Expanding window 24h rolling forecasts, train-only parameters, no refit
-   - RMSE, MAE by horizon
-   - Winkler score by horizon and regime
+\subsection{Data and Preprocessing}
+
+We use the Copernicus Marine Atlantic--Iberian Biscay Irish wave reanalysis (\texttt{IBI\_MULTIYEAR\_WAV\_005\_006}) \cite{copernicus_wave}, which is produced with the MFWAM wave model (Météo-France) on a $0.027^{\circ}$ grid at hourly resolution.
+We use the series at the grid point $43.66721^{\circ}$N, $1.443906^{\circ}$W, which we selected as the nearest grid point to $43.66721^{\circ}$N, $1.44391^{\circ}$W, a nearshore location at Hossegor selected manually on Google Maps.
+We use the period from 1 January 2020 to 31 December 2024.
+The product provides 19 wave variables (heights, periods, directions, and Stokes drift) for the total sea state and its wind-wave and swell components.
+The forecast target is the significant wave height (\texttt{VHM0}); all remaining variables serve only as additional inputs to the VAR (R2).
+We replace each of the five directional variables by its sine and cosine, which yields 24 variables in total.
+We split the data into a training set (2020--2023) and a test set (2024).
+
+\subsection{Forecasting Models}
+
+Let $y_t$ denote the significant wave height at hour $t$.
+For a forecast origin $t$ and horizon $k = 1, \dots, 24$, each model produces a point forecast $\hat{y}_{t+k \mid t}$, the conditional expectation given the data up to hour $t$, computed recursively.
+
+\subsubsection{Persistence Baseline}
+
+The persistence baseline repeats the last observed value at all horizons \cite{hyndman2021},
+\begin{equation}
+    \hat{y}_{t+k \mid t} = y_t, \qquad k = 1, \dots, 24.
+\end{equation}
+
+\subsubsection{ARIMA}
+
+The Augmented Dickey--Fuller (ADF) test rejects the unit-root null hypothesis for the training series (statistic $-11.96$, $p < 0.001$), so no differencing is required and we fit an ARIMA$(p,0,q)$ model with intercept $c$ \cite{enders2015},
+\begin{equation}
+    y_t = c + \sum_{i=1}^{p} \phi_i y_{t-i} + \varepsilon_t + \sum_{j=1}^{q} \theta_j \varepsilon_{t-j},
+\end{equation}
+with errors $\varepsilon_t \sim \mathcal{N}(0, \sigma^2)$.
+The parameters are estimated by maximum likelihood on the training set.
+We inspect the autocorrelation (ACF) and partial autocorrelation (PACF) functions of the training series to narrow down the candidate orders, and validate the choice by a grid search over $p, q \leq 5$ that minimizes the Bayesian information criterion (BIC), which selects $(p,q) = (2,1)$ \cite{enders2015}.
+
+\subsubsection{VAR}
+
+All 24 variables used for the VAR pass the ADF test on the training set.
+The individual series are not further inspected.
+Let $\mathbf{x}_t \in \mathbb{R}^{24}$ collect all variables at hour $t$, with the wave height $y_t$ as one of its components.
+The VAR$(p)$ model is \cite{enders2015}
+\begin{equation}
+    \mathbf{x}_t = \mathbf{c} + \sum_{i=1}^{p} A_i \, \mathbf{x}_{t-i} + \mathbf{e}_t, \qquad \mathbf{e}_t \sim (\mathbf{0}, \Sigma),
+\end{equation}
+with intercept vector $\mathbf{c} \in \mathbb{R}^{24}$, coefficient matrices $A_i \in \mathbb{R}^{24 \times 24}$, and error covariance matrix $\Sigma$.
+Each equation is estimated by ordinary least squares on the training set.
+We select the lag order $p$ by BIC for orders up to 12, which selects $p = 3$.
+
+\subsubsection{ARIMA-GARCH-X}
+
+To model time-varying volatility, we model the variance of the residuals $\varepsilon_t$ of the ARIMA$(2,0,1)$ model.
+A plain GARCH model fitted to these errors is integrated (IGARCH), so the conditional variance does not revert to a long-run level \cite{enders2015}.
+A likely reason is that the error variance increases with the wave height, so the persistence of the variance may largely reflect the persistence of the wave height itself.
+We therefore add the squared one-step ARIMA forecast $\hat{y}_{t \mid t-1} = \mathrm{E}_{t-1}[y_t]$ as a regressor to a GARCH$(p,q)$ model (GARCH-X) \cite{enders2015}:
+\begin{equation}
+\begin{split}
+    \varepsilon_t &= \sigma_t z_t, \\
+    \sigma_t^2 &= \omega + \sum_{i=1}^{p} \alpha_i \, \varepsilon_{t-i}^2 + \sum_{j=1}^{q} \beta_j \, \sigma_{t-j}^2 + \gamma \, \hat{y}_{t \mid t-1}^2,
+\end{split}
+\end{equation}
+with $\omega > 0$, $\alpha_i, \beta_j, \gamma \geq 0$, and i.i.d.\ standard normal innovations $z_t$.
+The parameters are estimated by maximum likelihood on the training errors.
+We select the orders by a grid search over $p, q \leq 4$ that minimizes the BIC, which selects $(p,q) = (2,0)$.
+
+For both interval models, the forecast error variance of the ARIMA point forecast is \cite{enders2015}
+\begin{equation}
+    \operatorname{Var}_t(y_{t+k}) = \sum_{j=0}^{k-1} \psi_j^2 \, \sigma^2_{t+k-j \mid t},
+\end{equation}
+with $\psi_0 = 1$, $\psi_1 = \phi_1 + \theta_1$, and $\psi_j = \phi_1 \psi_{j-1} + \phi_2 \psi_{j-2}$ for $j \geq 2$.
+For the ARIMA, the conditional variance is the constant $\sigma^2_{t+k \mid t} = \sigma^2$.
+For the ARIMA-GARCH-X, it is $\sigma^2_{t+k \mid t} = \omega + \sum_{i=1}^{p} \alpha_i \, \mathrm{E}_t[\varepsilon_{t+k-i}^2] + \sum_{j=1}^{q} \beta_j \, \sigma^2_{t+k-j \mid t} + \gamma \, \hat{y}_{t+k \mid t}^2$, for which $\mathrm{E}_t[\varepsilon_{t+k-i}^2] = \sigma^2_{t+k-i \mid t}$ is the variance forecast, and the regressor $\hat{y}_{t+k \mid t+k-1}$ of a future hour is replaced by $\hat{y}_{t+k \mid t}$.
+The 95\% prediction interval of both models is $\hat{y}_{t+k \mid t} \pm 1.96 \sqrt{\operatorname{Var}_t(y_{t+k})}$.
+
+\subsection{Evaluation}
+
+We evaluate all models in a rolling-origin setup over the test year, with a new forecast origin every hour.
+All model parameters are estimated on the training set and kept fixed, and at each origin the models are applied to the observed history, so that their state is updated without re-estimating any parameter.
+For each horizon $k = 1, \dots, 24$, we compute the root mean squared error (RMSE) and the mean absolute error (MAE) of the point forecasts over all origins.
+
+We evaluate the 95\% prediction intervals $[l, u]$ of the ARIMA and the ARIMA-GARCH-X by the Winkler score \cite{hyndman2021}, overall and separately for the three volatility regimes,
+\begin{equation}
+    W_\alpha(l, u, y) = (u - l) + \frac{2}{\alpha} (l - y)^{+} + \frac{2}{\alpha} (y - u)^{+},
+\end{equation}
+where $(x)^{+} = \max(x, 0)$ and $\alpha = 0.05$.
+
+To explain differences in the score, we additionally report the mean interval width and the empirical coverage.
+The regime of a forecast is defined at its origin by the standard deviation of the last 24 one-step ARIMA errors, relative to the $1/3$ and $2/3$ quantiles of this quantity on the training set ($0.017$\,m and $0.032$\,m).
+It uses only information available at the origin, but it is built from the same errors that the ARIMA-GARCH-X reacts to, so the regime comparison is a calibration diagnostic and not independent evidence.
+Because consecutive hourly origins overlap, the forecasts are dependent, and we report the averages descriptively, without confidence intervals.
 
 
 \section{Results and Discussion}
 \label{results}
 
-\begin{figure}[ht]
-\vskip 0.2in
-\begin{center}
-\centerline{\includegraphics[width=\columnwidth]{icml_numpapers}}
-\caption{Historical locations and number of accepted papers for International
-Machine Learning Conferences (ICML 1993 -- ICML 2008) and International
-Workshops on Machine Learning (ML 1988 -- ML 1992). At the time this figure was
-produced, the number of accepted papers for ICML 2008 was unknown and instead
-estimated.}
-\label{point}
-\end{center}
-\vskip -0.2in
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/results}
+\caption{RMSE of the point forecasts by forecast horizon.}
+\label{fig:results}
 \end{figure}
 
-- point forecasts R1 + R2:
-   - plot of RMSE, MAE per horizon for baseline, ARIMA(2,0,1), VAR(3)
-   - ARIMA(2,0,1) beats persistence baseline -> temporal structure
-   - VAR(3) improves over ARIMA(2,0,1) -> cross-variable dynamics
+\Cref{fig:results} answers R1 and R2.
+The ARIMA outperforms the persistence baseline at every horizon, lowering the RMSE relative to persistence by 45.4\% at 1\,h, 18.5\% at 6\,h, 13.9\% at 12\,h, and 12.0\% at 24\,h.
+Thus, the fitted linear temporal structure adds skill beyond the last observed value at all horizons (R1).
+The VAR achieves a lower RMSE than the ARIMA at every horizon, with a reduction between 7.0\% (6\,h) and 8.2\% (1\,h), so the other 23 variables contain linear predictive information about future wave height beyond its own history (R2).
+This gain comes with a much larger model than the ARIMA.
+Averaged over all horizons, the RMSE is 0.54\,m for persistence, 0.47\,m for the ARIMA, and 0.43\,m for the VAR, and the MAE gives the same ranking (0.33\,m, 0.29\,m, and 0.26\,m).
 
-\begin{figure}[ht]
-\vskip 0.2in
-\begin{center}
-\centerline{\includegraphics[width=\columnwidth]{icml_numpapers}}
-\caption{Historical locations and number of accepted papers for International
-Machine Learning Conferences (ICML 1993 -- ICML 2008) and International
-Workshops on Machine Learning (ML 1988 -- ML 1992). At the time this figure was
-produced, the number of accepted papers for ICML 2008 was unknown and instead
-estimated.}
-\label{interval}
-\end{center}
-\vskip -0.2in
-\end{figure}
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+ & & \multicolumn{2}{c}{Winkler} & \multicolumn{2}{c}{Width} & \multicolumn{2}{c}{Coverage} \\
+\cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8}
+Regime & Share (\%) & C & G & C & G & C & G \\
+\midrule
+Low     & 46.3 & 1.98 & 1.58 & 1.81 & 1.06 & 98.9 & 96.0 \\
+Mid     & 32.5 & 2.57 & 2.38 & 1.81 & 1.46 & 95.9 & 94.5 \\
+High    & 21.2 & 4.38 & 3.75 & 1.81 & 2.38 & 87.1 & 93.8 \\
+\midrule
+Overall & 100  & 2.68 & 2.30 & 1.81 & 1.47 & 95.4 & 95.0 \\
+\bottomrule
+\end{tabular}
+\caption{95\% prediction intervals by volatility regime at the forecast origin, averaged over all origins and horizons: share of test origins, mean Winkler score, mean width (m), and empirical coverage (\%). C is the constant-variance ARIMA, G the ARIMA-GARCH-X.}
+\label{tab:intervals}
+\end{table}
 
-- interval forecasts R3:
-   - plot of Winkler ratio between GARCH, ARIMA intervals by regime and per horizon
-   - GARCH(1,1) interval forecasts win over ARIMA(2,0,1) for calm and middle regimes, ARIMA(1,1,0) for long term forecasts in storms because of IGARCH
-
-
-\section{Conclusion}
-\label{conclusion}
-
-- Future work
-   - more parsiminous model for VAR by selecting only relevant variables (via Lasso regularization, possibly explore DFM)
-   - prediction intervals for VAR
-- Summary
+\Cref{tab:intervals} addresses R3.
+Over all origins and horizons, the ARIMA-GARCH-X intervals lower the Winkler score from 2.68 to 2.30 (by 14.3\%) and are narrower (1.47\,m instead of 1.81\,m), while the coverage stays close to the nominal 95\% for both models (95.0\% and 95.4\%).
+The gain is present in all three regimes (20.4\% in the low, 7.5\% in the mid, and 14.3\% in the high volatility regime), but its source differs.
+In the low regime, the constant intervals are too wide (coverage 98.9\%), and the ARIMA-GARCH-X narrows them to 1.06\,m with a coverage of 96.0\%.
+In the high regime, the constant intervals are too narrow for the volatile sea (coverage 87.1\%), and the ARIMA-GARCH-X widens them to 2.38\,m, which raises the coverage to 93.8\% and more than offsets the larger width in the score.
+In the mid regime, the constant interval is already close to appropriate (coverage 95.9\%), so the gain is smallest.
+The ARIMA-GARCH-X therefore improves the intervals in every regime, with the largest gain in calm conditions.
 
 
 \section{Reproducibility}
 \label{reproducibility}
 
-- public dataset
-- link to code on repo (notebook and pipeline)
+The code is available at \url{https://github.com/tris-zl/ts-wave-forecast}: \texttt{wave\_height.ipynb} reproduces all models, tables, and the figure and \texttt{forecast.py} creates pseudo-forecast for a specific date.
 
 
 \section{AI Usage Statement}
@@ -154,8 +224,10 @@ estimated.}
 Claude Sonnet 4.6 (Anthropic) is used exclusively for syntax assistance and phrasing assistance.
 
 
-\bibliography{TristanZell_Submission}
+% \small
+\setlength{\bibsep}{0pt plus 0.3ex}
 \bibliographystyle{icml2025}
+\bibliography{TristanZell_Submission}
 
 % \newpage
 % \appendix
