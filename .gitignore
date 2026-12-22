@@ -1,5 +1,6 @@
 .venv/
 *.nc
+*.pkl
 __pycache__/
 .ipynb_checkpoints/
 .DS_Store
@@ -13,3 +14,6 @@ __pycache__/
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+
+# Results are produced by wave_height.ipynb
+results/
